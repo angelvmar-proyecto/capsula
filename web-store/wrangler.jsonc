@@ -1,5 +1,21 @@
 {
-  "name": "capsula-store",
+  "name": "capsula",
+  "main": "worker.js",
   "compatibility_date": "2026-10-27",
-  "pages_build_output_dir": "./"
+  "assets": {
+    "directory": "./"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "registro-capsula",
+      "database_id": "TU_ID_AQUI"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "APKS",
+      "bucket_name": "apks-capsula"
+    }
+  ]
 }

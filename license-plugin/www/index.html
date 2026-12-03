@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mi App Protegida</title>
+  <style>
+    body { font-family: sans-serif; background: #111; color: #fff; padding: 20px; text-align: center; }
+    .card { background: #222; padding: 20px; border-radius: 10px; max-width: 400px; margin: auto; }
+    textarea { width: 100%; height: 100px; margin: 10px 0; background: #000; color: #0f0; border: 1px solid #333; }
+    button { background: #4CAF50; color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; width: 100%; }
+    .error { color: #ff4444; margin-top: 10px; font-weight: bold; }
+    .success { color: #44ff44; margin-top: 10px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🔒 Mi App de Logística</h1>
+    <p>Estado: <span id="status">No Activada</span></p>
+    
+    <div id="activation-screen">
+      <p>Pega tu licencia aquí:</p>
+      <textarea id="license-input" placeholder="eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9..."></textarea>
+      <button onclick="activar()">Activar App</button>
+      <p id="error-msg" class="error"></p>
+    </div>
+
+    <div id="app-content" style="display:none;">
+      <p class="success">✅ ¡App Activada!</p>
+      <p>Bienvenido, <b id="user-name"></b></p>
+      <p>Funciones: <span id="user-features"></span></p>
+      <p>Vence: <span id="user-expires"></span></p>
+      <button onclick="localStorage.removeItem('my_license'); location.reload();">Desactivar (Test)</button>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
