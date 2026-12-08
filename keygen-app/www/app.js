@@ -29,7 +29,7 @@ function checkPin() {
     const newPin = prompt('🔒 Crea un PIN de 4 dígitos para proteger tus llaves:');
     if (newPin && newPin.length === 4) localStorage.setItem(PIN_STORAGE, newPin);
   }
-  
+
   if (localStorage.getItem(PIN_STORAGE)) {
     $('main-app').style.display = 'none';
     $('lock-screen').style.display = 'block';
@@ -46,6 +46,44 @@ $('unlock-btn').onclick = () => {
   } else { alert('PIN incorrecto'); }
 };
 
+// --- LECTOR DE APK ---
+$('pick-apk-btn').onclick = () => {
+  $('apk-file').click();
+};
+
+$('apk-file').onchange = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const btn = $('pick-apk-btn');
+  btn.textContent = '⏳';
+  btn.disabled = true;
+
+  const reader = new FileReader();
+  reader.onload = async (event) => {
+    try {
+      const parser = new AppInfoParser(event.target.result);
+      const info = await parser.parse();
+      
+      if (info && info.package) {
+        $('app-name').value = info.package;
+        $('app-name').removeAttribute('readonly'); // Permitir edición por si acaso
+        alert(`✅ APK leído correctamente:\n\nPaquete: ${info.package}\nVersión: ${info.versionName}`);
+      } else {
+        alert('❌ No se pudo leer el paquete del APK.');
+      }
+    } catch (error) {
+      console.error(error);
+      alert('❌ Error al leer el APK. Asegúrate de que sea un archivo válido.');
+    } finally {
+      btn.textContent = '📱';
+      btn.disabled = false;
+      $('apk-file').value = '';
+    }
+  };
+  reader.readAsArrayBuffer(file);
+};
+
 // --- BASE DE DATOS (LocalStorage) ---
 function getDB() { return JSON.parse(localStorage.getItem(DB_STORAGE) || '[]'); }
 function saveDB(data) { localStorage.setItem(DB_STORAGE, JSON.stringify(data)); }
@@ -53,13 +91,13 @@ function saveDB(data) { localStorage.setItem(DB_STORAGE, JSON.stringify(data)); 
 function renderDB() {
   const data = getDB();
   const query = $('search-input').value.toLowerCase();
-  
+
   $('stat-total').textContent = data.length;
   $('stat-users').textContent = new Set(data.map(d => d.user)).size;
   $('stat-apps').textContent = new Set(data.map(d => d.app)).size;
 
-  const filtered = data.filter(item => 
-    item.user.toLowerCase().includes(query) || 
+  const filtered = data.filter(item =>
+    item.user.toLowerCase().includes(query) ||
     item.app.toLowerCase().includes(query) ||
     (item.notes && item.notes.toLowerCase().includes(query))
   ).reverse();
@@ -163,6 +201,7 @@ $('close-qr').onclick = () => $('qr-modal').style.display = 'none';
 $('trial-btn').onclick = () => {
   const days = $('trial-type').value;
   $('app-name').value = 'App de Prueba';
+  $('app-name').removeAttribute('readonly');
   $('user-id').value = 'Trial_' + Math.floor(Math.random() * 10000);
   $('notes').value = 'Prueba automática';
   $('features').value = 'trial, pro';

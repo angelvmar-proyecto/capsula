@@ -1,0 +1,19 @@
+{
+  "apps": {
+    "traductor": {
+      "APP_NAME": "AsistenteVentas",
+      "ruta_local": "~/traductor",
+      "version": "1.0.0",
+      "ultima_actualizacion": "2026-12-06",
+      "notas": "App de asistente de ventas/servicio",
+      "aviso": "aviso-traductor.md"
+    },
+    "16": {
+      "APP_NAME": "16",
+      "version": "1.0",
+      "ultima_actualizacion": "2026-12-07",
+      "apk_respaldo": "app-debug.apk",
+      "aviso": "aviso-16.md"
+    }
+  }
+}

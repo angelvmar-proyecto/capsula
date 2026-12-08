@@ -32,7 +32,7 @@
       <!-- Sección: generar licencia -->
       <section id="gen-section" class="card" style="display:none;">
         <h2>2. Nueva Licencia</h2>
-        
+
         <!-- Selector de Tipo de Trial -->
         <div style="display:flex; gap:10px; margin-bottom: 12px; background: #0f172a; padding: 10px; border-radius: 8px; border: 1px solid #334155;">
           <select id="trial-type" style="flex: 2; margin-top:0; border:none; background:transparent; color:#38bdf8; font-weight:bold;">
@@ -45,14 +45,16 @@
         </div>
 
         <form id="license-form">
-          <div style="display:flex; gap:10px;">
+          <div style="display:flex; gap:10px; align-items: flex-end;">
             <label style="flex:1;">Aplicación
-              <input id="app-name" type="text" required placeholder="ej: TransportLog" />
+              <input id="app-name" type="text" required placeholder="ej: TransportLog" readonly />
             </label>
-            <label style="flex:1;">Usuario
-              <input id="user-id" type="text" required placeholder="ej: Juan Perez" />
-            </label>
+            <button type="button" id="pick-apk-btn" class="secondary" style="padding: 10px; margin-bottom: 10px; font-size: 1.2rem;" title="Leer nombre del APK">📱</button>
+            <input type="file" id="apk-file" accept=".apk" style="display:none;">
           </div>
+          <label>Usuario
+            <input id="user-id" type="text" required placeholder="ej: Juan Perez" />
+          </label>
           <label>Notas / Contacto
             <input id="notes" type="text" placeholder="ej: WhatsApp 55-1234-5678" />
           </label>
@@ -69,7 +71,7 @@
       <!-- Sección: Base de datos / Registro -->
       <section id="db-section" class="card" style="display:none;">
         <h2>📊 Registro de Licencias</h2>
-        
+
         <div style="display:flex; gap:8px; margin-bottom:10px;">
           <button id="export-btn" class="secondary" style="flex:1; padding:8px; font-size:0.8rem;">📥 Exportar JSON</button>
           <label class="secondary" style="flex:1; text-align:center; padding:8px; font-size:0.8rem; cursor:pointer; margin:0;">
@@ -99,6 +101,7 @@
   </div>
 
   <script src="vendor/qrcode.js"></script>
+  <script src="vendor/app-info-parser.min.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
