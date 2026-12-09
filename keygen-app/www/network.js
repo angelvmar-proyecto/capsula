@@ -1,34 +1,32 @@
-import { FTP } from '@awesome-cordova-plugins/ftp';
+// Módulo de red usando globales de Capacitor y Cordova
 
-// --- FTP (Nativo) ---
 export async function subirFTP(ip, user, pass, nombreArchivo, contenido) {
-  try {
-    // El plugin nativo se conecta directamente
-    await FTP.connect(ip, user || 'anonymous', pass || '');
+  return new Promise((resolve, reject) => {
+    // El plugin cordova-plugin-ftp se expone en window.cordova.plugins.FTP
+    const FTP = window.cordova?.plugins?.FTP || window.FTP;
     
-    // Enviamos el archivo. El plugin espera una ruta de archivo o un blob.
-    // Como tenemos el JSON en texto, lo enviamos como string.
-    // Nota: Algunos plugins requieren una ruta de archivo real. Si falla, 
-    // primero guardaremos el archivo localmente con Filesystem y luego subimos esa ruta.
-    // Por simplicidad, aquí usamos el método uploadFile que acepta datos.
-    // (La implementación exacta puede variar, pero el plugin nativo es el camino).
-    
-    // Para este caso, usaremos una función que el plugin soporte:
-    // Si el plugin no acepta string directo, guardamos el archivo primero.
-    // Por ahora, confiamos en que el plugin maneje el string.
-    await FTP.uploadFile(contenido, nombreArchivo, '/'); 
-    
-    await FTP.disconnect();
-    return "Subido por FTP nativo.";
-  } catch (error) {
-    throw new Error("Error FTP: " + error.message);
-  }
+    if (!FTP) return reject("El plugin FTP nativo no está disponible en este dispositivo.");
+
+    FTP.connect(ip, user || 'anonymous', pass || '', 
+      async () => {
+        try {
+          // Subimos el archivo. El plugin acepta el contenido en texto
+          await FTP.uploadFile(contenido, nombreArchivo, '/');
+          await FTP.disconnect();
+          resolve("Subido por FTP nativo con éxito.");
+        } catch (e) {
+          FTP.disconnect();
+          reject("Error al subir: " + e.message);
+        }
+      },
+      (error) => {
+        reject("Error de conexión FTP: " + error);
+      }
+    );
+  });
 }
 
-// --- WebDAV (usando CapacitorHttp para evitar bloqueos de fetch) ---
 export async function subirWebDAV(ip, user, pass, nombreArchivo, contenido) {
-  const { CapacitorHttp } = await import('@capacitor/core');
-  
   let url = ip.trim();
   if (!url.startsWith('http')) url = 'http://' + url;
   if (url.endsWith('/')) url = url.slice(0, -1);
@@ -37,43 +35,48 @@ export async function subirWebDAV(ip, user, pass, nombreArchivo, contenido) {
   const headers = { 'Content-Type': 'application/json' };
   if (user && pass) headers['Authorization'] = 'Basic ' + btoa(user + ':' + pass);
 
-  const res = await CapacitorHttp.request({
-    url: urlDestino,
-    method: 'PUT',
-    headers: headers,
-    data: contenido
-  });
-
-  if (res.status >= 200 && res.status < 300) {
-    return "Subido por WebDAV (nativo).";
+  // Usamos el CapacitorHttp nativo si está disponible, si no, fetch normal
+  const CapacitorHttp = window.Capacitor?.Plugins?.CapacitorHttp;
+  
+  if (CapacitorHttp) {
+    const res = await CapacitorHttp.request({
+      url: urlDestino, method: 'PUT', headers: headers, data: contenido
+    });
+    if (res.status >= 200 && res.status < 300) return "Subido por WebDAV (nativo).";
+    throw new Error(`Error WebDAV: ${res.status}`);
   } else {
+    const res = await fetch(urlDestino, { method: 'PUT', headers: headers, body: contenido });
+    if (res.ok) return "Subido por WebDAV (fetch).";
     throw new Error(`Error WebDAV: ${res.status}`);
   }
 }
 
-// --- Prueba de conexión ---
 export async function probarConexionGenerica(tipo, ip, user, pass) {
   if (tipo === 'ftp') {
-    try {
-      await FTP.connect(ip, user || 'anonymous', pass || '');
-      await FTP.disconnect();
-      return true;
-    } catch { return false; }
+    return new Promise((resolve) => {
+      const FTP = window.cordova?.plugins?.FTP || window.FTP;
+      if (!FTP) return resolve(false);
+      
+      FTP.connect(ip, user || 'anonymous', pass || '', 
+        () => { FTP.disconnect(); resolve(true); },
+        () => { resolve(false); }
+      );
+    });
   } else {
-    // Para WebDAV/HTTP, probamos con una petición OPTIONS nativa
     try {
-      const { CapacitorHttp } = await import('@capacitor/core');
       let url = ip.trim();
       if (!url.startsWith('http')) url = 'http://' + url;
       const headers = {};
       if (user && pass) headers['Authorization'] = 'Basic ' + btoa(user + ':' + pass);
       
-      const res = await CapacitorHttp.request({
-        url: url,
-        method: 'OPTIONS',
-        headers: headers
-      });
-      return res.status >= 200 && res.status < 500;
+      const CapacitorHttp = window.Capacitor?.Plugins?.CapacitorHttp;
+      if (CapacitorHttp) {
+        const res = await CapacitorHttp.request({ url: url, method: 'OPTIONS', headers: headers });
+        return res.status >= 200 && res.status < 500;
+      } else {
+        const res = await fetch(url, { method: 'OPTIONS', headers });
+        return res.ok || res.status === 405;
+      }
     } catch { return false; }
   }
 }
