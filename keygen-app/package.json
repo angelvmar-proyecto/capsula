@@ -11,12 +11,14 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@awesome-cordova-plugins/ftp": "^9.7.0",
     "@capacitor/android": "^8.5.3",
     "@capacitor/cli": "^8.5.3",
     "@capacitor/core": "^8.5.3",
     "@capacitor/filesystem": "^8.1.6",
     "@capacitor/share": "^8.0.3",
     "app-info-parser": "^1.1.6",
+    "cordova-plugin-ftp": "^1.2.1",
     "ftp": "^0.3.10",
     "jose": "^6.2.13"
   },
