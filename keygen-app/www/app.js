@@ -46,6 +46,44 @@ $('unlock-btn').onclick = () => {
   } else { alert('PIN incorrecto'); }
 };
 
+// --- LECTOR DE APK OFFLINE ---
+$('pick-apk-btn').onclick = () => {
+  $('apk-file').click();
+};
+
+$('apk-file').onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const btn = $('pick-apk-btn');
+  btn.textContent = '⏳';
+  btn.disabled = true;
+
+  try {
+    if (typeof window.AppInfoParser === 'undefined') {
+      throw new Error('La librería local no se cargó correctamente.');
+    }
+
+    const parser = new window.AppInfoParser(file);
+    const info = await parser.parse();
+    
+    if (info && info.package) {
+      $('app-name').value = info.package;
+      $('app-name').removeAttribute('readonly');
+      alert(`✅ APK leído correctamente:\n\nPaquete: ${info.package}\nVersión: ${info.versionName}`);
+    } else {
+      alert('❌ No se encontró el nombre del paquete en el APK.');
+    }
+  } catch (error) {
+    console.error("Detalle del error:", error);
+    alert('❌ Error al leer el APK:\n' + error.message);
+  } finally {
+    btn.textContent = '📱';
+    btn.disabled = false;
+    $('apk-file').value = '';
+  }
+};
+
 // --- BASE DE DATOS (LocalStorage) ---
 function getDB() { return JSON.parse(localStorage.getItem(DB_STORAGE) || '[]'); }
 function saveDB(data) { localStorage.setItem(DB_STORAGE, JSON.stringify(data)); }
@@ -162,6 +200,7 @@ $('close-qr').onclick = () => $('qr-modal').style.display = 'none';
 $('trial-btn').onclick = () => {
   const days = $('trial-type').value;
   $('app-name').value = 'App de Prueba';
+  $('app-name').removeAttribute('readonly');
   $('user-id').value = 'Trial_' + Math.floor(Math.random() * 10000);
   $('notes').value = 'Prueba automática';
   $('features').value = 'trial, pro';
