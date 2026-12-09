@@ -1,9 +1,11 @@
 import { SignJWT, importPKCS8 } from './vendor/jose.js';
+import { probarConexion, subirArchivoWebDAV } from './network.js';
 
 const KEY_STORAGE = 'keygen_private_key_pem';
 const DB_STORAGE = 'keygen_licenses_db';
-const APPS_STORAGE = 'keygen_apps_db'; // Nuevo almacenamiento para Apps
+const APPS_STORAGE = 'keygen_apps_db';
 const PIN_STORAGE = 'keygen_pin';
+const NET_STORAGE = 'keygen_network_config';
 const ISSUER = 'angelvmar-license-issuer';
 
 let privateKey = null;
@@ -23,19 +25,16 @@ function showApp() {
   $('bottom-nav').style.display = 'flex';
   renderDB();
   renderAppsList();
+  loadNetworkConfig();
 }
 
 // --- NAVEGACIÓN (TABS) ---
 document.querySelectorAll('.nav-item').forEach(item => {
   item.addEventListener('click', () => {
-    // Quitar active de todos
     document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
     document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
-    
-    // Poner active al clickeado
     item.classList.add('active');
-    const targetId = item.getAttribute('data-target');
-    $(targetId).classList.add('active');
+    $(item.getAttribute('data-target')).classList.add('active');
   });
 });
 
@@ -50,9 +49,7 @@ function checkPin() {
   if (localStorage.getItem(PIN_STORAGE)) {
     $('main-app').style.display = 'none';
     $('lock-screen').style.display = 'block';
-  } else {
-    $('main-app').style.display = 'block';
-  }
+  } else { $('main-app').style.display = 'block'; }
 }
 
 $('unlock-btn').onclick = () => {
@@ -79,7 +76,6 @@ $('apk-file').onchange = async (e) => {
       $('app-name').value = info.package;
       $('app-name').removeAttribute('readonly');
       
-      // Guardar en la base de datos de Apps
       let apps = JSON.parse(localStorage.getItem(APPS_STORAGE) || '[]');
       if (!apps.find(a => a.package === info.package)) {
         apps.push({ package: info.package, version: info.versionName, date: new Date().toISOString() });
@@ -87,12 +83,12 @@ $('apk-file').onchange = async (e) => {
         renderAppsList();
       }
       alert(`✅ APK leído:\nPaquete: ${info.package}\nVersión: ${info.versionName}`);
-    } else { alert('❌ No se encontró el paquete en el APK.'); }
-  } catch (error) { alert('❌ Error al leer el APK:\n' + error.message); } 
+    } else { alert('❌ No se encontró el paquete.'); }
+  } catch (error) { alert('❌ Error al leer APK:\n' + error.message); } 
   finally { btn.textContent = '📱'; btn.disabled = false; $('apk-file').value = ''; }
 };
 
-// --- BASE DE DATOS Y RENDERIZADO ---
+// --- BASE DE DATOS ---
 function getDB() { return JSON.parse(localStorage.getItem(DB_STORAGE) || '[]'); }
 function saveDB(data) { localStorage.setItem(DB_STORAGE, JSON.stringify(data)); }
 
@@ -137,16 +133,12 @@ function renderDB() {
 function renderAppsList() {
   const apps = JSON.parse(localStorage.getItem(APPS_STORAGE) || '[]');
   const container = $('apps-list-container');
-  if (apps.length === 0) {
-    container.innerHTML = '<p class="hint" style="text-align:center;">Aún no hay aplicaciones registradas.</p>';
-    return;
-  }
+  if (apps.length === 0) { container.innerHTML = '<p class="hint" style="text-align:center;">Aún no hay apps registradas.</p>'; return; }
   container.innerHTML = apps.map(app => `
     <div class="license-card active" style="margin-bottom: 10px;">
       <div class="lc-header"><strong>${app.package}</strong></div>
       <div class="lc-body"><p>Versión: ${app.version}</p></div>
-    </div>
-  `).join('');
+    </div>`).join('');
 }
 
 // --- ACCIONES ---
@@ -192,10 +184,69 @@ $('license-form').onsubmit = async (e) => {
   } catch (err) { alert('Error al firmar: ' + err.message); }
 };
 
-// --- RESPALDO ---
+// --- RESPALDO Y RED ---
+function loadNetworkConfig() {
+  const config = JSON.parse(localStorage.getItem(NET_STORAGE) || '{}');
+  if (config.ip) $('network-ip').value = config.ip;
+  if (config.user) $('network-user').value = config.user;
+  if (config.pass) $('network-pass').value = config.pass;
+}
+
+$('test-connection-btn').onclick = async () => {
+  const ip = $('network-ip').value;
+  const user = $('network-user').value;
+  const pass = $('network-pass').value;
+  const btn = $('test-connection-btn');
+  
+  if (!ip) return alert("Ingresa la IP del router.");
+  
+  btn.textContent = "⏳ Probando..."; btn.disabled = true;
+  try {
+    const ok = await probarConexion(ip, user, pass);
+    if (ok) {
+      alert("✅ Conexión exitosa. El servidor responde.");
+      localStorage.setItem(NET_STORAGE, JSON.stringify({ ip, user, pass }));
+    } else {
+      alert("❌ No se pudo conectar. Revisa la IP o que el servidor WebDAV esté activo.");
+    }
+  } catch (e) {
+    alert("❌ Error: " + e.message);
+  } finally {
+    btn.textContent = "🔌 Probar Conexión"; btn.disabled = false;
+  }
+};
+
+$('backup-to-network-btn').onclick = async () => {
+  const ip = $('network-ip').value;
+  const user = $('network-user').value;
+  const pass = $('network-pass').value;
+  const btn = $('backup-to-network-btn');
+
+  if (!ip) return alert("Primero configura y prueba la conexión.");
+
+  const paquete = {
+    licencias: getDB(),
+    apps: JSON.parse(localStorage.getItem(APPS_STORAGE) || '[]'),
+    fecha: new Date().toISOString()
+  };
+  
+  const nombreArchivo = `backup_capsula_${new Date().toISOString().slice(0,10)}.json`;
+  const contenido = JSON.stringify(paquete, null, 2);
+
+  btn.textContent = "⏳ Subiendo..."; btn.disabled = true;
+  try {
+    await subirArchivoWebDAV(ip, user, pass, nombreArchivo, contenido);
+    alert(`✅ Respaldo guardado en el USB como: ${nombreArchivo}`);
+  } catch (e) {
+    alert(`❌ Error al subir: ${e.message}`);
+  } finally {
+    btn.textContent = "☁️ Respaldar Todo al USB"; btn.disabled = false;
+  }
+};
+
 $('export-btn').onclick = () => {
   const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({licencias: getDB(), apps: JSON.parse(localStorage.getItem(APPS_STORAGE) || '[]')}));
-  const a = document.createElement('a'); a.href = dataStr; a.download = `keygen_backup_${new Date().toISOString().slice(0,10)}.json`; a.click();
+  const a = document.createElement('a'); a.href = dataStr; a.download = `keygen_backup_local_${new Date().toISOString().slice(0,10)}.json`; a.click();
 };
 
 $('import-input').onchange = (e) => {
@@ -214,15 +265,6 @@ $('import-input').onchange = (e) => {
     } catch { alert('Error al leer JSON'); }
   };
   reader.readAsText(file);
-};
-
-// --- RED Y RESPALDO (Placeholder por ahora) ---
-$('test-connection-btn').onclick = () => {
-  alert("La conexión WiFi se configurará en el siguiente paso. Necesito saber la IP de tu router.");
-};
-
-$('backup-to-network-btn').onclick = () => {
-  alert("Esto enviará los archivos a tu USB. Falta implementar la conexión técnica.");
 };
 
 async function initKey() {
