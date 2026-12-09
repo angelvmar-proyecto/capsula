@@ -1,11 +1,10 @@
 import { SignJWT, importPKCS8 } from './vendor/jose.js';
-import { probarConexion, subirArchivoFTP } from './network.js';
+import { guardarRespaldoLocal } from './backup.js';
 
 const KEY_STORAGE = 'keygen_private_key_pem';
 const DB_STORAGE = 'keygen_licenses_db';
 const APPS_STORAGE = 'keygen_apps_db';
 const PIN_STORAGE = 'keygen_pin';
-const NET_STORAGE = 'keygen_network_config';
 const ISSUER = 'angelvmar-license-issuer';
 
 let privateKey = null;
@@ -25,7 +24,6 @@ function showApp() {
   $('bottom-nav').style.display = 'flex';
   renderDB();
   renderAppsList();
-  loadNetworkConfig();
 }
 
 // --- NAVEGACIÓN (TABS) ---
@@ -184,61 +182,29 @@ $('license-form').onsubmit = async (e) => {
   } catch (err) { alert('Error al firmar: ' + err.message); }
 };
 
-// --- RESPALDO Y RED (FTP) ---
-function loadNetworkConfig() {
-  const config = JSON.parse(localStorage.getItem(NET_STORAGE) || '{}');
-  if (config.ip) $('network-ip').value = config.ip;
-  if (config.user) $('network-user').value = config.user;
-  if (config.pass) $('network-pass').value = config.pass;
-}
-
-$('test-connection-btn').onclick = () => {
-  const ip = $('network-ip').value;
-  const user = $('network-user').value;
-  const pass = $('network-pass').value;
-  const btn = $('test-connection-btn');
-  
-  if (!ip) return alert("Ingresa la IP del router.");
-  
-  btn.textContent = "⏳ Probando..."; btn.disabled = true;
-  
-  probarConexion(ip, user, pass, (ok, msg) => {
-    btn.textContent = "🔌 Probar Conexión"; btn.disabled = false;
-    if (ok) {
-      alert("✅ " + msg);
-      localStorage.setItem(NET_STORAGE, JSON.stringify({ ip, user, pass }));
-    } else {
-      alert("❌ " + msg + "\nRevisa que el FTP esté activo en el router.");
-    }
-  });
-};
-
+// --- RESPALDO ---
 $('backup-to-network-btn').onclick = async () => {
-  const ip = $('network-ip').value;
-  const user = $('network-user').value;
-  const pass = $('network-pass').value;
   const btn = $('backup-to-network-btn');
-
-  if (!ip) return alert("Primero configura y prueba la conexión.");
-
   const paquete = {
     licencias: getDB(),
     apps: JSON.parse(localStorage.getItem(APPS_STORAGE) || '[]'),
     fecha: new Date().toISOString()
   };
-  
   const nombreArchivo = `backup_capsula_${new Date().toISOString().slice(0,10)}.json`;
   const contenido = JSON.stringify(paquete, null, 2);
 
-  btn.textContent = "⏳ Subiendo..."; btn.disabled = true;
-  
+  btn.textContent = "⏳ Guardando..."; btn.disabled = true;
   try {
-    await subirArchivoFTP(ip, user, pass, nombreArchivo, contenido);
-    alert(`✅ Respaldo guardado en el USB como: ${nombreArchivo}`);
+    const result = await guardarRespaldoLocal(nombreArchivo, contenido);
+    if (result.ok) {
+      alert(`✅ ${result.message}\n\nArchivo: ${nombreArchivo}`);
+    } else {
+      alert(`❌ Error: ${result.message}`);
+    }
   } catch (e) {
-    alert(`❌ Error al subir: ${e.message}`);
+    alert(`❌ Error: ${e.message}`);
   } finally {
-    btn.textContent = "☁️ Respaldar Todo al USB"; btn.disabled = false;
+    btn.textContent = "☁️ Respaldar Todo (Local + Compartir)"; btn.disabled = false;
   }
 };
 
