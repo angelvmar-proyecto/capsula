@@ -1,6 +1,6 @@
 import { SignJWT, importPKCS8 } from './vendor/jose.js';
 import { guardarRespaldoLocal } from './backup.js';
-import { subirWebDAV, subirHTTP, probarConexionGenerica } from './network.js';
+import { subirFTP, subirWebDAV, subirHTTP, probarConexionGenerica } from './network.js';
 
 const KEY_STORAGE = 'keygen_private_key_pem';
 const DB_STORAGE = 'keygen_licenses_db';
