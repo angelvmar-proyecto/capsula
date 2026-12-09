@@ -22,18 +22,15 @@
     </header>
 
     <main>
-      <!-- Sección: cargar clave -->
       <section id="key-section" class="card">
         <h2>1. Cargar clave privada</h2>
         <textarea id="key-input" rows="3" placeholder="-----BEGIN PRIVATE KEY-----&#10;...&#10;-----END PRIVATE KEY-----"></textarea>
         <button id="save-key-btn" class="primary">💾 Guardar clave</button>
       </section>
 
-      <!-- Sección: generar licencia -->
       <section id="gen-section" class="card" style="display:none;">
         <h2>2. Nueva Licencia</h2>
 
-        <!-- Selector de Tipo de Trial -->
         <div style="display:flex; gap:10px; margin-bottom: 12px; background: #0f172a; padding: 10px; border-radius: 8px; border: 1px solid #334155;">
           <select id="trial-type" style="flex: 2; margin-top:0; border:none; background:transparent; color:#38bdf8; font-weight:bold;">
             <option value="3">Trial 3 días</option>
@@ -68,23 +65,19 @@
         </form>
       </section>
 
-      <!-- Sección: Base de datos / Registro -->
       <section id="db-section" class="card" style="display:none;">
         <h2>📊 Registro de Licencias</h2>
-
         <div style="display:flex; gap:8px; margin-bottom:10px;">
           <button id="export-btn" class="secondary" style="flex:1; padding:8px; font-size:0.8rem;">📥 Exportar JSON</button>
           <label class="secondary" style="flex:1; text-align:center; padding:8px; font-size:0.8rem; cursor:pointer; margin:0;">
             📤 Importar <input type="file" id="import-input" accept=".json" style="display:none;">
           </label>
         </div>
-
         <div id="stats-container" class="stats-grid">
           <div class="stat-box"><span id="stat-total">0</span><br>Licencias</div>
           <div class="stat-box"><span id="stat-users">0</span><br>Usuarios</div>
           <div class="stat-box"><span id="stat-apps">0</span><br>Apps</div>
         </div>
-
         <input type="text" id="search-input" placeholder="🔍 Buscar por usuario, app o nota..." style="margin: 10px 0;">
         <div id="list-container"></div>
         <button id="clear-db-btn" class="danger" style="margin-top: 15px;">🗑️ Borrar todo el registro</button>
@@ -92,7 +85,6 @@
     </main>
   </div>
 
-  <!-- Modal QR -->
   <div id="qr-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:100; align-items:center; justify-content:center; flex-direction:column;">
     <div style="background:white; padding:20px; border-radius:12px; text-align:center;">
       <div id="qr-canvas-container"></div>
@@ -100,8 +92,10 @@
     </div>
   </div>
 
+  <!-- Librerías necesarias -->
   <script src="vendor/qrcode.js"></script>
-  <script src="vendor/app-info-parser.min.js"></script>
+  <script src="https://bundle.run/buffer@6.0.3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/app-info-parser@3.1.0/dist/app-info-parser.min.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

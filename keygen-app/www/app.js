@@ -1,5 +1,8 @@
 import { SignJWT, importPKCS8 } from './vendor/jose.js';
 
+// Puente para que la librería del APK funcione en el móvil
+window.Buffer = window.Buffer || Buffer;
+
 const KEY_STORAGE = 'keygen_private_key_pem';
 const DB_STORAGE = 'keygen_licenses_db';
 const PIN_STORAGE = 'keygen_pin';
@@ -46,12 +49,12 @@ $('unlock-btn').onclick = () => {
   } else { alert('PIN incorrecto'); }
 };
 
-// --- LECTOR DE APK ---
+// --- LECTOR DE APK MEJORADO ---
 $('pick-apk-btn').onclick = () => {
   $('apk-file').click();
 };
 
-$('apk-file').onchange = (e) => {
+$('apk-file').onchange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
 
@@ -59,29 +62,31 @@ $('apk-file').onchange = (e) => {
   btn.textContent = '⏳';
   btn.disabled = true;
 
-  const reader = new FileReader();
-  reader.onload = async (event) => {
-    try {
-      const parser = new AppInfoParser(event.target.result);
-      const info = await parser.parse();
-      
-      if (info && info.package) {
-        $('app-name').value = info.package;
-        $('app-name').removeAttribute('readonly'); // Permitir edición por si acaso
-        alert(`✅ APK leído correctamente:\n\nPaquete: ${info.package}\nVersión: ${info.versionName}`);
-      } else {
-        alert('❌ No se pudo leer el paquete del APK.');
-      }
-    } catch (error) {
-      console.error(error);
-      alert('❌ Error al leer el APK. Asegúrate de que sea un archivo válido.');
-    } finally {
-      btn.textContent = '📱';
-      btn.disabled = false;
-      $('apk-file').value = '';
+  try {
+    // Verificar si la librería cargó bien
+    if (typeof AppInfoParser === 'undefined') {
+      throw new Error('La librería no se cargó. Revisa tu conexión a internet.');
     }
-  };
-  reader.readAsArrayBuffer(file);
+
+    // Usar el archivo directamente, no el ArrayBuffer
+    const parser = new AppInfoParser(file);
+    const info = await parser.parse();
+    
+    if (info && info.package) {
+      $('app-name').value = info.package;
+      $('app-name').removeAttribute('readonly'); // Permitir edición manual
+      alert(`✅ APK leído correctamente:\n\nPaquete: ${info.package}\nVersión: ${info.versionName}`);
+    } else {
+      alert('❌ No se encontró el nombre del paquete en el APK.');
+    }
+  } catch (error) {
+    console.error("Detalle del error:", error);
+    alert('❌ Error al leer el APK:\n' + error.message);
+  } finally {
+    btn.textContent = '📱';
+    btn.disabled = false;
+    $('apk-file').value = '';
+  }
 };
 
 // --- BASE DE DATOS (LocalStorage) ---
@@ -197,7 +202,6 @@ $('import-input').onchange = (e) => {
 $('search-input').addEventListener('input', renderDB);
 $('close-qr').onclick = () => $('qr-modal').style.display = 'none';
 
-// Lógica del Trial Mejorada
 $('trial-btn').onclick = () => {
   const days = $('trial-type').value;
   $('app-name').value = 'App de Prueba';
