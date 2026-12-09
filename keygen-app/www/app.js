@@ -1,6 +1,6 @@
 import { SignJWT, importPKCS8 } from './vendor/jose.js';
 import { guardarRespaldoLocal } from './backup.js';
-import { subirFTP, subirWebDAV, subirHTTP, probarConexionGenerica } from './network.js';
+import { subirWebDAV, subirHTTP, probarConexionGenerica } from './network.js';
 
 const KEY_STORAGE = 'keygen_private_key_pem';
 const DB_STORAGE = 'keygen_licenses_db';
@@ -215,8 +215,7 @@ $('backup-to-network-btn').onclick = async () => {
   btn.textContent = "⏳ Enviando..."; btn.disabled = true;
   try {
     let msg = "";
-    if (tipo === 'ftp') msg = await subirFTP(ip, user, pass, nombreArchivo, contenido);
-    else if (tipo === 'webdav') msg = await subirWebDAV(ip, user, pass, nombreArchivo, contenido);
+    if (tipo === 'webdav') msg = await subirWebDAV(ip, user, pass, nombreArchivo, contenido);
     else if (tipo === 'http') msg = await subirHTTP(ip, user, pass, nombreArchivo, contenido);
     alert(`✅ ${msg}\nArchivo: ${nombreArchivo}`);
   } catch (e) { alert(`❌ Error al enviar: ${e.message}`); } 

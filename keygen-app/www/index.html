@@ -107,19 +107,18 @@
         <button id="backup-local-btn" class="primary" style="margin-bottom: 10px; background-color: #10b981;">💾 Guardar en Celular + Compartir (Universal)</button>
 
         <hr style="border-color: #334155; margin: 20px 0;">
-        <h3>Método de Red</h3>
-        <p class="hint">Elige cómo enviar los datos a tu router o PC.</p>
+        <h3>Método de Red (WebDAV / HTTP)</h3>
+        <p class="hint">Configura tu servidor o NAS para recibir archivos por WiFi.</p>
         
         <label>Protocolo
           <select id="net-protocol">
-            <option value="ftp">FTP (Samba/Carpetas compartidas)</option>
-            <option value="webdav">WebDAV (HTTP PUT)</option>
-            <option value="http">HTTP POST (Servidor local)</option>
+            <option value="webdav">WebDAV (Ideal para NAS o Routers modernos)</option>
+            <option value="http">HTTP POST (Servidor web / PC)</option>
           </select>
         </label>
         
         <label>IP o URL del Servidor
-          <input type="text" id="network-ip" placeholder="ej: 192.168.1.1 o http://192.168.1.1:8080" />
+          <input type="text" id="network-ip" placeholder="ej: http://192.168.1.50:8080" />
         </label>
         <label>Usuario (si aplica)
           <input type="text" id="network-user" placeholder="admin" />
@@ -158,7 +157,6 @@
 
   <script src="vendor/qrcode.js"></script>
   <script src="vendor/app-info-parser.bundle.js"></script>
-  <script src="vendor/ftp.bundle.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
