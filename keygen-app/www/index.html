@@ -5,6 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Keygen Manager Pro</title>
   <link rel="stylesheet" href="styles.css" />
+  <style>
+    /* Estilos para las pestañas (Tabs) */
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      background: #0f172a;
+      display: flex;
+      justify-content: space-around;
+      padding: 10px 0;
+      border-top: 1px solid #334155;
+      z-index: 1000;
+    }
+    .nav-item {
+      color: #94a3b8;
+      text-align: center;
+      font-size: 0.8rem;
+      cursor: pointer;
+      flex: 1;
+    }
+    .nav-item.active { color: #38bdf8; font-weight: bold; }
+    .nav-item span { display: block; font-size: 1.5rem; margin-bottom: 3px; }
+    body { padding-bottom: 70px; /* Espacio para el menú */ }
+  </style>
 </head>
 <body>
   <!-- Pantalla de Bloqueo (PIN) -->
@@ -21,7 +48,8 @@
       <p class="subtitle">CRM de Licencias</p>
     </header>
 
-    <main>
+    <!-- Pestaña 1: Licencias -->
+    <main id="tab-licencias" class="tab-content active">
       <section id="key-section" class="card">
         <h2>1. Cargar clave privada</h2>
         <textarea id="key-input" rows="3" placeholder="-----BEGIN PRIVATE KEY-----&#10;...&#10;-----END PRIVATE KEY-----"></textarea>
@@ -30,7 +58,6 @@
 
       <section id="gen-section" class="card" style="display:none;">
         <h2>2. Nueva Licencia</h2>
-
         <div style="display:flex; gap:10px; margin-bottom: 12px; background: #0f172a; padding: 10px; border-radius: 8px; border: 1px solid #334155;">
           <select id="trial-type" style="flex: 2; margin-top:0; border:none; background:transparent; color:#38bdf8; font-weight:bold;">
             <option value="3">Trial 3 días</option>
@@ -46,7 +73,7 @@
             <label style="flex:1;">Aplicación
               <input id="app-name" type="text" required placeholder="ej: TransportLog" readonly />
             </label>
-            <button type="button" id="pick-apk-btn" class="secondary" style="padding: 10px; margin-bottom: 10px; font-size: 1.2rem;" title="Leer nombre del APK">📱</button>
+            <button type="button" id="pick-apk-btn" class="secondary" style="padding: 10px; margin-bottom: 10px; font-size: 1.2rem;">📱</button>
             <input type="file" id="apk-file" accept=".apk" style="display:none;">
           </div>
           <label>Usuario
@@ -67,12 +94,6 @@
 
       <section id="db-section" class="card" style="display:none;">
         <h2>📊 Registro de Licencias</h2>
-        <div style="display:flex; gap:8px; margin-bottom:10px;">
-          <button id="export-btn" class="secondary" style="flex:1; padding:8px; font-size:0.8rem;">📥 Exportar JSON</button>
-          <label class="secondary" style="flex:1; text-align:center; padding:8px; font-size:0.8rem; cursor:pointer; margin:0;">
-            📤 Importar <input type="file" id="import-input" accept=".json" style="display:none;">
-          </label>
-        </div>
         <div id="stats-container" class="stats-grid">
           <div class="stat-box"><span id="stat-total">0</span><br>Licencias</div>
           <div class="stat-box"><span id="stat-users">0</span><br>Usuarios</div>
@@ -80,11 +101,67 @@
         </div>
         <input type="text" id="search-input" placeholder="🔍 Buscar por usuario, app o nota..." style="margin: 10px 0;">
         <div id="list-container"></div>
-        <button id="clear-db-btn" class="danger" style="margin-top: 15px;">🗑️ Borrar todo el registro</button>
+      </section>
+    </main>
+
+    <!-- Pestaña 2: Aplicaciones -->
+    <main id="tab-apps" class="tab-content">
+      <section class="card">
+        <h2>📱 Mis Aplicaciones</h2>
+        <p class="hint">Lista de aplicaciones registradas (desde los APKs leídos).</p>
+        <div id="apps-list-container">
+          <p class="hint" style="text-align:center;">Aún no hay aplicaciones registradas.</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Pestaña 3: Respaldo -->
+    <main id="tab-backup" class="tab-content">
+      <section class="card">
+        <h2>☁️ Respaldo y Seguridad</h2>
+        <p class="hint">Administra tus copias de seguridad y configuración de red.</p>
+        
+        <button id="export-btn" class="primary" style="margin-bottom: 10px;">📥 Exportar Licencias (JSON)</button>
+        <label class="secondary" style="display:block; text-align:center; padding:10px; font-size:1rem; cursor:pointer; margin-bottom: 10px;">
+          📤 Importar Licencias <input type="file" id="import-input" accept=".json" style="display:none;">
+        </label>
+
+        <hr style="border-color: #334155; margin: 20px 0;">
+        
+        <h3>Configuración de Red WiFi</h3>
+        <p class="hint">Conecta tu USB al router y accede desde aquí.</p>
+        <label>IP del Router / USB
+          <input type="text" id="network-ip" placeholder="ej: 192.168.1.100" />
+        </label>
+        <label>Usuario (si aplica)
+          <input type="text" id="network-user" placeholder="admin" />
+        </label>
+        <label>Contraseña (si aplica)
+          <input type="password" id="network-pass" placeholder="****" />
+        </label>
+        <button type="button" id="test-connection-btn" class="secondary" style="margin-top: 10px;">🔌 Probar Conexión</button>
+        <button type="button" id="backup-to-network-btn" class="primary" style="margin-top: 10px; background-color: #10b981;">☁️ Respaldar Todo al USB</button>
+
+        <hr style="border-color: #334155; margin: 20px 0;">
+        <button id="clear-db-btn" class="danger">🗑️ Borrar todo el registro de licencias</button>
       </section>
     </main>
   </div>
 
+  <!-- Menú Inferior -->
+  <nav class="bottom-nav" id="bottom-nav" style="display:none;">
+    <div class="nav-item active" data-target="tab-licencias">
+      <span>🔑</span> Licencias
+    </div>
+    <div class="nav-item" data-target="tab-apps">
+      <span>📱</span> Apps
+    </div>
+    <div class="nav-item" data-target="tab-backup">
+      <span>☁️</span> Respaldo
+    </div>
+  </nav>
+
+  <!-- Modal QR -->
   <div id="qr-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:100; align-items:center; justify-content:center; flex-direction:column;">
     <div style="background:white; padding:20px; border-radius:12px; text-align:center;">
       <div id="qr-canvas-container"></div>

@@ -2,6 +2,7 @@ import { SignJWT, importPKCS8 } from './vendor/jose.js';
 
 const KEY_STORAGE = 'keygen_private_key_pem';
 const DB_STORAGE = 'keygen_licenses_db';
+const APPS_STORAGE = 'keygen_apps_db'; // Nuevo almacenamiento para Apps
 const PIN_STORAGE = 'keygen_pin';
 const ISSUER = 'angelvmar-license-issuer';
 
@@ -19,8 +20,24 @@ function showApp() {
   $('key-section').style.display = 'none';
   $('gen-section').style.display = 'block';
   $('db-section').style.display = 'block';
+  $('bottom-nav').style.display = 'flex';
   renderDB();
+  renderAppsList();
 }
+
+// --- NAVEGACIÓN (TABS) ---
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => {
+    // Quitar active de todos
+    document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+    
+    // Poner active al clickeado
+    item.classList.add('active');
+    const targetId = item.getAttribute('data-target');
+    $(targetId).classList.add('active');
+  });
+});
 
 // --- SEGURIDAD (PIN) ---
 function checkPin() {
@@ -46,67 +63,50 @@ $('unlock-btn').onclick = () => {
   } else { alert('PIN incorrecto'); }
 };
 
-// --- LECTOR DE APK OFFLINE ---
-$('pick-apk-btn').onclick = () => {
-  $('apk-file').click();
-};
+// --- LECTOR DE APK ---
+$('pick-apk-btn').onclick = () => { $('apk-file').click(); };
 
 $('apk-file').onchange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
-
   const btn = $('pick-apk-btn');
-  btn.textContent = '⏳';
-  btn.disabled = true;
+  btn.textContent = '⏳'; btn.disabled = true;
 
   try {
-    if (typeof window.AppInfoParser === 'undefined') {
-      throw new Error('La librería local no se cargó correctamente.');
-    }
-
     const parser = new window.AppInfoParser(file);
     const info = await parser.parse();
-    
     if (info && info.package) {
       $('app-name').value = info.package;
       $('app-name').removeAttribute('readonly');
-      alert(`✅ APK leído correctamente:\n\nPaquete: ${info.package}\nVersión: ${info.versionName}`);
-    } else {
-      alert('❌ No se encontró el nombre del paquete en el APK.');
-    }
-  } catch (error) {
-    console.error("Detalle del error:", error);
-    alert('❌ Error al leer el APK:\n' + error.message);
-  } finally {
-    btn.textContent = '📱';
-    btn.disabled = false;
-    $('apk-file').value = '';
-  }
+      
+      // Guardar en la base de datos de Apps
+      let apps = JSON.parse(localStorage.getItem(APPS_STORAGE) || '[]');
+      if (!apps.find(a => a.package === info.package)) {
+        apps.push({ package: info.package, version: info.versionName, date: new Date().toISOString() });
+        localStorage.setItem(APPS_STORAGE, JSON.stringify(apps));
+        renderAppsList();
+      }
+      alert(`✅ APK leído:\nPaquete: ${info.package}\nVersión: ${info.versionName}`);
+    } else { alert('❌ No se encontró el paquete en el APK.'); }
+  } catch (error) { alert('❌ Error al leer el APK:\n' + error.message); } 
+  finally { btn.textContent = '📱'; btn.disabled = false; $('apk-file').value = ''; }
 };
 
-// --- BASE DE DATOS (LocalStorage) ---
+// --- BASE DE DATOS Y RENDERIZADO ---
 function getDB() { return JSON.parse(localStorage.getItem(DB_STORAGE) || '[]'); }
 function saveDB(data) { localStorage.setItem(DB_STORAGE, JSON.stringify(data)); }
 
 function renderDB() {
   const data = getDB();
   const query = $('search-input').value.toLowerCase();
-
   $('stat-total').textContent = data.length;
   $('stat-users').textContent = new Set(data.map(d => d.user)).size;
   $('stat-apps').textContent = new Set(data.map(d => d.app)).size;
 
-  const filtered = data.filter(item =>
-    item.user.toLowerCase().includes(query) ||
-    item.app.toLowerCase().includes(query) ||
-    (item.notes && item.notes.toLowerCase().includes(query))
-  ).reverse();
-
+  const filtered = data.filter(item => item.user.toLowerCase().includes(query) || item.app.toLowerCase().includes(query) || (item.notes && item.notes.toLowerCase().includes(query))).reverse();
   const container = $('list-container');
-  if (filtered.length === 0) {
-    container.innerHTML = '<p class="hint" style="text-align:center;">No hay licencias.</p>';
-    return;
-  }
+  
+  if (filtered.length === 0) { container.innerHTML = '<p class="hint" style="text-align:center;">No hay licencias.</p>'; return; }
 
   const now = Date.now();
   container.innerHTML = filtered.map((item) => {
@@ -114,78 +114,101 @@ function renderDB() {
     const expDate = new Date(item.expiresAt).toLocaleDateString();
     const statusClass = isExpired ? 'expired' : 'active';
     const statusText = isExpired ? 'Expirada' : 'Activa';
-    const isTrial = item.features.includes('trial');
-    const trialBadge = isTrial ? '<span class="badge" style="background:#b45309; color:#fef3c7; margin-left:5px;">TRIAL</span>' : '';
+    const trialBadge = item.features.includes('trial') ? '<span class="badge" style="background:#b45309; color:#fef3c7; margin-left:5px;">TRIAL</span>' : '';
 
     return `
       <div class="license-card ${statusClass}">
-        <div class="lc-header">
-          <strong>${item.user} ${trialBadge}</strong>
-          <span class="badge ${statusClass}">${statusText}</span>
-        </div>
+        <div class="lc-header"><strong>${item.user} ${trialBadge}</strong><span class="badge ${statusClass}">${statusText}</span></div>
         <div class="lc-body">
           <p>📱 <b>App:</b> ${item.app}</p>
           ${item.notes ? `<p>📝 <b>Nota:</b> ${item.notes}</p>` : ''}
-          <p>🏷️ <b>Funciones:</b> ${item.features.length ? item.features.join(', ') : 'Ninguna'}</p>
           <p>📅 <b>Vence:</b> ${expDate}</p>
         </div>
         <div class="lc-actions">
-          <button onclick="copyJWT('${item.jwt}')" class="secondary" style="padding: 8px; font-size: 0.8rem;">📋 Texto</button>
-          <button onclick="shareJWT('${item.jwt}', '${item.app}')" class="secondary" style="padding: 8px; font-size: 0.8rem;">📤 Compartir</button>
-          <button onclick="showQR('${item.jwt}')" class="secondary" style="padding: 8px; font-size: 0.8rem;">📷 QR</button>
-          <button onclick="deleteLicense('${item.jwt}')" class="danger" style="padding: 8px; font-size: 0.8rem;">❌</button>
+          <button onclick="copyJWT('${item.jwt}')" class="secondary">📋 Texto</button>
+          <button onclick="shareJWT('${item.jwt}', '${item.app}')" class="secondary">📤 Compartir</button>
+          <button onclick="showQR('${item.jwt}')" class="secondary">📷 QR</button>
+          <button onclick="deleteLicense('${item.jwt}')" class="danger">❌</button>
         </div>
-      </div>
-    `;
+      </div>`;
   }).join('');
 }
 
-window.copyJWT = async (jwt) => {
-  try { await navigator.clipboard.writeText(jwt); alert('✅ Texto copiado'); } catch { alert('❌ Error'); }
-};
+function renderAppsList() {
+  const apps = JSON.parse(localStorage.getItem(APPS_STORAGE) || '[]');
+  const container = $('apps-list-container');
+  if (apps.length === 0) {
+    container.innerHTML = '<p class="hint" style="text-align:center;">Aún no hay aplicaciones registradas.</p>';
+    return;
+  }
+  container.innerHTML = apps.map(app => `
+    <div class="license-card active" style="margin-bottom: 10px;">
+      <div class="lc-header"><strong>${app.package}</strong></div>
+      <div class="lc-body"><p>Versión: ${app.version}</p></div>
+    </div>
+  `).join('');
+}
 
+// --- ACCIONES ---
+window.copyJWT = async (jwt) => { try { await navigator.clipboard.writeText(jwt); alert('✅ Texto copiado'); } catch { alert('❌ Error'); } };
 window.shareJWT = async (jwt, appName) => {
   const text = `Licencia para ${appName}:\n\n${jwt}`;
-  if (navigator.share) {
-    try { await navigator.share({ title: 'Licencia', text: text }); } catch (e) { console.log(e); }
-  } else {
-    alert('Compartir no soportado. Usa Copiar Texto.');
-  }
+  if (navigator.share) { try { await navigator.share({ title: 'Licencia', text: text }); } catch (e) { console.log(e); } } 
+  else { alert('Compartir no soportado.'); }
+};
+window.showQR = (jwt) => { const qr = qrcode(0, 'L'); qr.addData(jwt); qr.make(); $('qr-canvas-container').innerHTML = qr.createImgTag(5); $('qr-modal').style.display = 'flex'; };
+window.deleteLicense = (jwt) => { if (!confirm('¿Eliminar esta licencia?')) return; saveDB(getDB().filter(item => item.jwt !== jwt)); renderDB(); };
+
+// --- EVENTOS GENERALES ---
+$('search-input').addEventListener('input', renderDB);
+$('close-qr').onclick = () => $('qr-modal').style.display = 'none';
+
+$('trial-btn').onclick = () => {
+  $('app-name').value = 'App de Prueba'; $('app-name').removeAttribute('readonly');
+  $('user-id').value = 'Trial_' + Math.floor(Math.random() * 10000);
+  $('notes').value = 'Prueba automática'; $('features').value = 'trial, pro'; $('days').value = $('trial-type').value;
 };
 
-window.showQR = (jwt) => {
-  const qr = qrcode(0, 'L');
-  qr.addData(jwt);
-  qr.make();
-  $('qr-canvas-container').innerHTML = qr.createImgTag(5);
-  $('qr-modal').style.display = 'flex';
+$('save-key-btn').onclick = async () => {
+  const pem = $('key-input').value.trim();
+  if (!pem.includes('BEGIN PRIVATE KEY')) { alert('Formato inválido (PKCS#8).'); return; }
+  if (await loadKey(pem)) { localStorage.setItem(KEY_STORAGE, pem); showApp(); }
 };
 
-window.deleteLicense = (jwt) => {
-  if (!confirm('¿Eliminar esta licencia?')) return;
-  saveDB(getDB().filter(item => item.jwt !== jwt));
-  renderDB();
+$('clear-db-btn').onclick = () => { if (!confirm('¿Borrar TODO el registro?')) return; localStorage.removeItem(DB_STORAGE); renderDB(); };
+
+$('license-form').onsubmit = async (e) => {
+  e.preventDefault(); if (!privateKey) return;
+  const app = $('app-name').value.trim(); const user = $('user-id').value.trim();
+  const notes = $('notes').value.trim(); const features = $('features').value.split(',').map(f => f.trim()).filter(Boolean);
+  const days = Math.max(1, parseInt($('days').value, 10) || 365); const now = Math.floor(Date.now() / 1000);
+  const expiresAt = (now + days * 86400) * 1000;
+
+  try {
+    const jwt = await new SignJWT({ app, features }).setProtectedHeader({ alg: 'RS256', typ: 'JWT' })
+      .setSubject(user).setIssuer(ISSUER).setIssuedAt(now).setExpirationTime(now + days * 86400).sign(privateKey);
+    const db = getDB(); db.push({ app, user, notes, features, expiresAt, date: new Date().toISOString(), jwt }); saveDB(db);
+    $('user-id').value = ''; $('notes').value = ''; $('features').value = ''; renderDB(); alert('✅ Licencia generada y guardada');
+  } catch (err) { alert('Error al firmar: ' + err.message); }
 };
 
 // --- RESPALDO ---
 $('export-btn').onclick = () => {
-  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(getDB()));
-  const a = document.createElement('a');
-  a.href = dataStr;
-  a.download = `keygen_backup_${new Date().toISOString().slice(0,10)}.json`;
-  a.click();
+  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({licencias: getDB(), apps: JSON.parse(localStorage.getItem(APPS_STORAGE) || '[]')}));
+  const a = document.createElement('a'); a.href = dataStr; a.download = `keygen_backup_${new Date().toISOString().slice(0,10)}.json`; a.click();
 };
 
 $('import-input').onchange = (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
+  const file = e.target.files[0]; if (!file) return;
   const reader = new FileReader();
   reader.onload = (event) => {
     try {
       const imported = JSON.parse(event.target.result);
-      if (Array.isArray(imported)) {
-        if (confirm(`Se importarán ${imported.length} licencias. ¿Sobrescribir las actuales?`)) {
-          saveDB(imported); renderDB(); alert('✅ Importado');
+      if (imported.licencias && Array.isArray(imported.licencias)) {
+        if (confirm(`Se importarán ${imported.licencias.length} licencias. ¿Sobrescribir?`)) {
+          saveDB(imported.licencias); 
+          if(imported.apps) localStorage.setItem(APPS_STORAGE, JSON.stringify(imported.apps));
+          renderDB(); renderAppsList(); alert('✅ Importado');
         }
       } else { alert('Formato inválido'); }
     } catch { alert('Error al leer JSON'); }
@@ -193,69 +216,19 @@ $('import-input').onchange = (e) => {
   reader.readAsText(file);
 };
 
-// --- EVENTOS GENERALES ---
-$('search-input').addEventListener('input', renderDB);
-$('close-qr').onclick = () => $('qr-modal').style.display = 'none';
-
-$('trial-btn').onclick = () => {
-  const days = $('trial-type').value;
-  $('app-name').value = 'App de Prueba';
-  $('app-name').removeAttribute('readonly');
-  $('user-id').value = 'Trial_' + Math.floor(Math.random() * 10000);
-  $('notes').value = 'Prueba automática';
-  $('features').value = 'trial, pro';
-  $('days').value = days;
+// --- RED Y RESPALDO (Placeholder por ahora) ---
+$('test-connection-btn').onclick = () => {
+  alert("La conexión WiFi se configurará en el siguiente paso. Necesito saber la IP de tu router.");
 };
 
-$('save-key-btn').onclick = async () => {
-  const pem = $('key-input').value.trim();
-  if (!pem.includes('BEGIN PRIVATE KEY')) { alert('Formato inválido (PKCS#8).'); return; }
-  if (await loadKey(pem)) {
-    localStorage.setItem(KEY_STORAGE, pem);
-    showApp();
-  }
-};
-
-$('clear-db-btn').onclick = () => {
-  if (!confirm('¿Borrar TODO el registro?')) return;
-  localStorage.removeItem(DB_STORAGE); renderDB();
-};
-
-$('license-form').onsubmit = async (e) => {
-  e.preventDefault();
-  if (!privateKey) return;
-
-  const app = $('app-name').value.trim();
-  const user = $('user-id').value.trim();
-  const notes = $('notes').value.trim();
-  const features = $('features').value.split(',').map(f => f.trim()).filter(Boolean);
-  const days = Math.max(1, parseInt($('days').value, 10) || 365);
-  const now = Math.floor(Date.now() / 1000);
-  const expiresAt = (now + days * 86400) * 1000;
-
-  try {
-    const jwt = await new SignJWT({ app, features })
-      .setProtectedHeader({ alg: 'RS256', typ: 'JWT' })
-      .setSubject(user)
-      .setIssuer(ISSUER)
-      .setIssuedAt(now)
-      .setExpirationTime(now + days * 86400)
-      .sign(privateKey);
-
-    const db = getDB();
-    db.push({ app, user, notes, features, expiresAt, date: new Date().toISOString(), jwt });
-    saveDB(db);
-
-    $('user-id').value = ''; $('notes').value = ''; $('features').value = '';
-    renderDB();
-    alert('✅ Licencia generada y guardada');
-  } catch (err) { alert('Error al firmar: ' + err.message); }
+$('backup-to-network-btn').onclick = () => {
+  alert("Esto enviará los archivos a tu USB. Falta implementar la conexión técnica.");
 };
 
 async function initKey() {
   const saved = localStorage.getItem(KEY_STORAGE);
   if (saved && await loadKey(saved)) showApp();
-  else $('key-section').style.display = 'block';
+  else { $('key-section').style.display = 'block'; $('bottom-nav').style.display = 'flex'; }
 }
 
 checkPin();
