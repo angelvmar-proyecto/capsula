@@ -1,1 +1,0 @@
-window.FTPClient = require('ftp');
