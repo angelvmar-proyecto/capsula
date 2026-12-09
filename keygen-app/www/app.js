@@ -1,5 +1,5 @@
 import { SignJWT, importPKCS8 } from './vendor/jose.js';
-import { probarConexion, subirArchivoWebDAV } from './network.js';
+import { probarConexion, subirArchivoFTP } from './network.js';
 
 const KEY_STORAGE = 'keygen_private_key_pem';
 const DB_STORAGE = 'keygen_licenses_db';
@@ -184,7 +184,7 @@ $('license-form').onsubmit = async (e) => {
   } catch (err) { alert('Error al firmar: ' + err.message); }
 };
 
-// --- RESPALDO Y RED ---
+// --- RESPALDO Y RED (FTP) ---
 function loadNetworkConfig() {
   const config = JSON.parse(localStorage.getItem(NET_STORAGE) || '{}');
   if (config.ip) $('network-ip').value = config.ip;
@@ -192,7 +192,7 @@ function loadNetworkConfig() {
   if (config.pass) $('network-pass').value = config.pass;
 }
 
-$('test-connection-btn').onclick = async () => {
+$('test-connection-btn').onclick = () => {
   const ip = $('network-ip').value;
   const user = $('network-user').value;
   const pass = $('network-pass').value;
@@ -201,19 +201,16 @@ $('test-connection-btn').onclick = async () => {
   if (!ip) return alert("Ingresa la IP del router.");
   
   btn.textContent = "⏳ Probando..."; btn.disabled = true;
-  try {
-    const ok = await probarConexion(ip, user, pass);
+  
+  probarConexion(ip, user, pass, (ok, msg) => {
+    btn.textContent = "🔌 Probar Conexión"; btn.disabled = false;
     if (ok) {
-      alert("✅ Conexión exitosa. El servidor responde.");
+      alert("✅ " + msg);
       localStorage.setItem(NET_STORAGE, JSON.stringify({ ip, user, pass }));
     } else {
-      alert("❌ No se pudo conectar. Revisa la IP o que el servidor WebDAV esté activo.");
+      alert("❌ " + msg + "\nRevisa que el FTP esté activo en el router.");
     }
-  } catch (e) {
-    alert("❌ Error: " + e.message);
-  } finally {
-    btn.textContent = "🔌 Probar Conexión"; btn.disabled = false;
-  }
+  });
 };
 
 $('backup-to-network-btn').onclick = async () => {
@@ -234,8 +231,9 @@ $('backup-to-network-btn').onclick = async () => {
   const contenido = JSON.stringify(paquete, null, 2);
 
   btn.textContent = "⏳ Subiendo..."; btn.disabled = true;
+  
   try {
-    await subirArchivoWebDAV(ip, user, pass, nombreArchivo, contenido);
+    await subirArchivoFTP(ip, user, pass, nombreArchivo, contenido);
     alert(`✅ Respaldo guardado en el USB como: ${nombreArchivo}`);
   } catch (e) {
     alert(`❌ Error al subir: ${e.message}`);
