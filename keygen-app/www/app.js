@@ -1,8 +1,5 @@
 import { SignJWT, importPKCS8 } from './vendor/jose.js';
 
-// Puente para que la librería del APK funcione en el móvil
-window.Buffer = window.Buffer || Buffer;
-
 const KEY_STORAGE = 'keygen_private_key_pem';
 const DB_STORAGE = 'keygen_licenses_db';
 const PIN_STORAGE = 'keygen_pin';
@@ -47,46 +44,6 @@ $('unlock-btn').onclick = () => {
     $('main-app').style.display = 'block';
     initKey();
   } else { alert('PIN incorrecto'); }
-};
-
-// --- LECTOR DE APK MEJORADO ---
-$('pick-apk-btn').onclick = () => {
-  $('apk-file').click();
-};
-
-$('apk-file').onchange = async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-
-  const btn = $('pick-apk-btn');
-  btn.textContent = '⏳';
-  btn.disabled = true;
-
-  try {
-    // Verificar si la librería cargó bien
-    if (typeof AppInfoParser === 'undefined') {
-      throw new Error('La librería no se cargó. Revisa tu conexión a internet.');
-    }
-
-    // Usar el archivo directamente, no el ArrayBuffer
-    const parser = new AppInfoParser(file);
-    const info = await parser.parse();
-    
-    if (info && info.package) {
-      $('app-name').value = info.package;
-      $('app-name').removeAttribute('readonly'); // Permitir edición manual
-      alert(`✅ APK leído correctamente:\n\nPaquete: ${info.package}\nVersión: ${info.versionName}`);
-    } else {
-      alert('❌ No se encontró el nombre del paquete en el APK.');
-    }
-  } catch (error) {
-    console.error("Detalle del error:", error);
-    alert('❌ Error al leer el APK:\n' + error.message);
-  } finally {
-    btn.textContent = '📱';
-    btn.disabled = false;
-    $('apk-file').value = '';
-  }
 };
 
 // --- BASE DE DATOS (LocalStorage) ---
@@ -205,7 +162,6 @@ $('close-qr').onclick = () => $('qr-modal').style.display = 'none';
 $('trial-btn').onclick = () => {
   const days = $('trial-type').value;
   $('app-name').value = 'App de Prueba';
-  $('app-name').removeAttribute('readonly');
   $('user-id').value = 'Trial_' + Math.floor(Math.random() * 10000);
   $('notes').value = 'Prueba automática';
   $('features').value = 'trial, pro';

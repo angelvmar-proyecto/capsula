@@ -7,7 +7,6 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Pantalla de Bloqueo (PIN) -->
   <div id="lock-screen" class="card" style="display:none; margin-top: 50px;">
     <h2>🔒 App Bloqueada</h2>
     <p class="hint">Ingresa tu PIN de seguridad.</p>
@@ -42,16 +41,14 @@
         </div>
 
         <form id="license-form">
-          <div style="display:flex; gap:10px; align-items: flex-end;">
+          <div style="display:flex; gap:10px;">
             <label style="flex:1;">Aplicación
-              <input id="app-name" type="text" required placeholder="ej: TransportLog" readonly />
+              <input id="app-name" type="text" required placeholder="ej: TransportLog" />
             </label>
-            <button type="button" id="pick-apk-btn" class="secondary" style="padding: 10px; margin-bottom: 10px; font-size: 1.2rem;" title="Leer nombre del APK">📱</button>
-            <input type="file" id="apk-file" accept=".apk" style="display:none;">
+            <label style="flex:1;">Usuario
+              <input id="user-id" type="text" required placeholder="ej: Juan Perez" />
+            </label>
           </div>
-          <label>Usuario
-            <input id="user-id" type="text" required placeholder="ej: Juan Perez" />
-          </label>
           <label>Notas / Contacto
             <input id="notes" type="text" placeholder="ej: WhatsApp 55-1234-5678" />
           </label>
@@ -67,17 +64,20 @@
 
       <section id="db-section" class="card" style="display:none;">
         <h2>📊 Registro de Licencias</h2>
+
         <div style="display:flex; gap:8px; margin-bottom:10px;">
           <button id="export-btn" class="secondary" style="flex:1; padding:8px; font-size:0.8rem;">📥 Exportar JSON</button>
           <label class="secondary" style="flex:1; text-align:center; padding:8px; font-size:0.8rem; cursor:pointer; margin:0;">
             📤 Importar <input type="file" id="import-input" accept=".json" style="display:none;">
           </label>
         </div>
+
         <div id="stats-container" class="stats-grid">
           <div class="stat-box"><span id="stat-total">0</span><br>Licencias</div>
           <div class="stat-box"><span id="stat-users">0</span><br>Usuarios</div>
           <div class="stat-box"><span id="stat-apps">0</span><br>Apps</div>
         </div>
+
         <input type="text" id="search-input" placeholder="🔍 Buscar por usuario, app o nota..." style="margin: 10px 0;">
         <div id="list-container"></div>
         <button id="clear-db-btn" class="danger" style="margin-top: 15px;">🗑️ Borrar todo el registro</button>
@@ -92,10 +92,7 @@
     </div>
   </div>
 
-  <!-- Librerías necesarias -->
   <script src="vendor/qrcode.js"></script>
-  <script src="https://bundle.run/buffer@6.0.3"></script>
-  <script src="https://cdn.jsdelivr.net/npm/app-info-parser@3.1.0/dist/app-info-parser.min.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
