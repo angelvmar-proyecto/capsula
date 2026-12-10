@@ -61,7 +61,10 @@
             <button type="button" id="pick-apk-btn" class="secondary" style="padding: 10px; margin-bottom: 10px; font-size: 1.2rem;">📱</button>
             <input type="file" id="apk-file" accept=".apk" style="display:none;">
           </div>
-          <label>Usuario
+          <label>Código del Cliente / Teléfono
+            <input id="client-code" type="text" required placeholder="ej: 5512345678 o ID de dispositivo" />
+          </label>
+          <label>Usuario (Nombre)
             <input id="user-id" type="text" required placeholder="ej: Juan Perez" />
           </label>
           <label>Notas / Contacto
@@ -93,32 +96,52 @@
     <main id="tab-apps" class="tab-content">
       <section class="card">
         <h2>📱 Mis Aplicaciones</h2>
-        <p class="hint">Lista de aplicaciones registradas (desde los APKs leídos).</p>
         <div id="apps-list-container"></div>
       </section>
     </main>
 
-    <!-- Pestaña 3: Respaldo -->
+    <!-- Pestaña 3: Firma de APK -->
+    <main id="tab-firma" class="tab-content">
+      <section class="card">
+        <h2>🔐 Bóveda de Firma</h2>
+        <p class="hint">Guarda aquí tus credenciales de firma para tenerlas siempre a mano.</p>
+        
+        <label>Archivo Keystore (.jks)
+          <input type="file" id="jks-file" accept=".jks,.keystore" style="margin-top: 5px;" />
+        </label>
+        <label>Alias de la Llave
+          <input type="text" id="jks-alias" placeholder="ej: my-key-alias" />
+        </label>
+        <label>Contraseña del Keystore
+          <input type="password" id="jks-store-pass" placeholder="****" />
+        </label>
+        <label>Contraseña de la Llave
+          <input type="password" id="jks-key-pass" placeholder="****" />
+        </label>
+
+        <button id="save-jks-btn" class="primary" style="margin-top: 15px;">💾 Guardar Credenciales</button>
+        
+        <div id="jks-status" style="margin-top: 15px; font-weight: bold; color: #38bdf8;"></div>
+      </section>
+    </main>
+
+    <!-- Pestaña 4: Respaldo -->
     <main id="tab-backup" class="tab-content">
       <section class="card">
         <h2>☁️ Respaldo y Seguridad</h2>
+        <button id="backup-local-btn" class="primary" style="margin-bottom: 10px; background-color: #10b981;">💾 Guardar en Celular + Compartir</button>
         
-        <!-- Opción Universal -->
-        <button id="backup-local-btn" class="primary" style="margin-bottom: 10px; background-color: #10b981;">💾 Guardar en Celular + Compartir (Universal)</button>
-
         <hr style="border-color: #334155; margin: 20px 0;">
-        <h3>Método de Red (WebDAV / HTTP)</h3>
-        <p class="hint">Configura tu servidor o NAS para recibir archivos por WiFi.</p>
-        
+        <h3>Método de Red</h3>
         <label>Protocolo
           <select id="net-protocol">
-            <option value="webdav">WebDAV (Ideal para NAS o Routers modernos)</option>
-            <option value="http">HTTP POST (Servidor web / PC)</option>
+            <option value="ftp">FTP (Samba/Carpetas compartidas)</option>
+            <option value="webdav">WebDAV (HTTP PUT)</option>
+            <option value="http">HTTP POST (Servidor local)</option>
           </select>
         </label>
-        
         <label>IP o URL del Servidor
-          <input type="text" id="network-ip" placeholder="ej: http://192.168.1.50:8080" />
+          <input type="text" id="network-ip" placeholder="ej: 192.168.1.1" />
         </label>
         <label>Usuario (si aplica)
           <input type="text" id="network-user" placeholder="admin" />
@@ -133,7 +156,7 @@
         </div>
 
         <hr style="border-color: #334155; margin: 20px 0;">
-        <button id="export-btn" class="secondary" style="margin-bottom: 10px; width: 100%;">📥 Exportar JSON (Manual)</button>
+        <button id="export-btn" class="secondary" style="margin-bottom: 10px; width: 100%;">📥 Exportar JSON</button>
         <label class="secondary" style="display:block; text-align:center; padding:10px; font-size:1rem; cursor:pointer; margin-bottom: 10px;">
           📤 Importar JSON <input type="file" id="import-input" accept=".json" style="display:none;">
         </label>
@@ -145,6 +168,7 @@
   <nav class="bottom-nav" id="bottom-nav" style="display:none;">
     <div class="nav-item active" data-target="tab-licencias"><span>🔑</span> Licencias</div>
     <div class="nav-item" data-target="tab-apps"><span>📱</span> Apps</div>
+    <div class="nav-item" data-target="tab-firma"><span>🔐</span> Firma</div>
     <div class="nav-item" data-target="tab-backup"><span>☁️</span> Respaldo</div>
   </nav>
 

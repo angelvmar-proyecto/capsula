@@ -7,9 +7,12 @@ const DB_STORAGE = 'keygen_licenses_db';
 const APPS_STORAGE = 'keygen_apps_db';
 const PIN_STORAGE = 'keygen_pin';
 const NET_STORAGE = 'keygen_network_config';
+const JKS_STORAGE = 'keygen_jks_credentials'; // Nuevo para firma
 const ISSUER = 'angelvmar-license-issuer';
 
 let privateKey = null;
+let jksBase64 = null; // Para guardar el archivo .jks
+
 const $ = (id) => document.getElementById(id);
 
 async function loadKey(pem) {
@@ -25,6 +28,7 @@ function showApp() {
   renderDB();
   renderAppsList();
   loadNetworkConfig();
+  loadJKSConfig();
 }
 
 // --- NAVEGACIÓN (TABS) ---
@@ -100,6 +104,7 @@ function renderDB() {
         <div class="lc-header"><strong>${item.user} ${trialBadge}</strong><span class="badge ${statusClass}">${statusText}</span></div>
         <div class="lc-body">
           <p>📱 <b>App:</b> ${item.app}</p>
+          <p>📞 <b>Código:</b> ${item.clientCode || 'N/A'}</p>
           ${item.notes ? `<p>📝 <b>Nota:</b> ${item.notes}</p>` : ''}
           <p>📅 <b>Vence:</b> ${expDate}</p>
         </div>
@@ -132,30 +137,79 @@ window.deleteLicense = (jwt) => { if (!confirm('¿Eliminar esta licencia?')) ret
 // --- EVENTOS GENERALES ---
 $('search-input').addEventListener('input', renderDB);
 $('close-qr').onclick = () => $('qr-modal').style.display = 'none';
+
 $('trial-btn').onclick = () => {
   $('app-name').value = 'App de Prueba'; $('app-name').removeAttribute('readonly');
+  $('client-code').value = 'TRIAL_' + Math.floor(Math.random() * 10000);
   $('user-id').value = 'Trial_' + Math.floor(Math.random() * 10000);
   $('notes').value = 'Prueba automática'; $('features').value = 'trial, pro'; $('days').value = $('trial-type').value;
 };
+
 $('save-key-btn').onclick = async () => {
   const pem = $('key-input').value.trim();
   if (!pem.includes('BEGIN PRIVATE KEY')) { alert('Formato inválido (PKCS#8).'); return; }
   if (await loadKey(pem)) { localStorage.setItem(KEY_STORAGE, pem); showApp(); }
 };
+
 $('clear-db-btn').onclick = () => { if (!confirm('¿Borrar TODO el registro?')) return; localStorage.removeItem(DB_STORAGE); renderDB(); };
 
 $('license-form').onsubmit = async (e) => {
   e.preventDefault(); if (!privateKey) return;
-  const app = $('app-name').value.trim(); const user = $('user-id').value.trim();
+  const app = $('app-name').value.trim(); 
+  const clientCode = $('client-code').value.trim();
+  const user = $('user-id').value.trim();
   const notes = $('notes').value.trim(); const features = $('features').value.split(',').map(f => f.trim()).filter(Boolean);
   const days = Math.max(1, parseInt($('days').value, 10) || 365); const now = Math.floor(Date.now() / 1000);
   const expiresAt = (now + days * 86400) * 1000;
+
   try {
-    const jwt = await new SignJWT({ app, features }).setProtectedHeader({ alg: 'RS256', typ: 'JWT' })
+    // INCLUIMOS clientCode DENTRO DEL JWT
+    const jwt = await new SignJWT({ app, features, clientCode }).setProtectedHeader({ alg: 'RS256', typ: 'JWT' })
       .setSubject(user).setIssuer(ISSUER).setIssuedAt(now).setExpirationTime(now + days * 86400).sign(privateKey);
-    const db = getDB(); db.push({ app, user, notes, features, expiresAt, date: new Date().toISOString(), jwt }); saveDB(db);
-    $('user-id').value = ''; $('notes').value = ''; $('features').value = ''; renderDB(); alert('✅ Licencia generada y guardada');
+    
+    const db = getDB(); 
+    db.push({ app, clientCode, user, notes, features, expiresAt, date: new Date().toISOString(), jwt }); 
+    saveDB(db);
+    $('user-id').value = ''; $('client-code').value = ''; $('notes').value = ''; $('features').value = ''; renderDB(); 
+    alert('✅ Licencia generada y guardada');
   } catch (err) { alert('Error al firmar: ' + err.message); }
+};
+
+// --- FIRMA APK (KEYSTORE) ---
+function loadJKSConfig() {
+  const jks = JSON.parse(localStorage.getItem(JKS_STORAGE) || '{}');
+  if (jks.alias) $('jks-alias').value = jks.alias;
+  if (jks.storePass) $('jks-store-pass').value = jks.storePass;
+  if (jks.keyPass) $('jks-key-pass').value = jks.keyPass;
+  if (jks.base64) {
+    jksBase64 = jks.base64;
+    $('jks-status').textContent = "✅ Archivo .jks guardado en la bóveda.";
+  }
+}
+
+$('jks-file').onchange = (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (event) => {
+    jksBase64 = event.target.result.split(',')[1]; // Extraer solo el base64
+    $('jks-status').textContent = "📄 Archivo .jks cargado. Presiona Guardar.";
+  };
+  reader.readAsDataURL(file);
+};
+
+$('save-jks-btn').onclick = () => {
+  const alias = $('jks-alias').value.trim();
+  const storePass = $('jks-store-pass').value;
+  const keyPass = $('jks-key-pass').value;
+
+  if (!alias || !storePass || !keyPass) {
+    return alert("Por favor, llena el Alias y las Contraseñas.");
+  }
+
+  const data = { alias, storePass, keyPass, base64: jksBase64 };
+  localStorage.setItem(JKS_STORAGE, JSON.stringify(data));
+  $('jks-status').textContent = "✅ Credenciales de Firma guardadas correctamente.";
+  alert("✅ Bóveda de Firma actualizada.");
 };
 
 // --- RESPALDO (LOCAL Y RED) ---
@@ -169,7 +223,7 @@ function loadNetworkConfig() {
 
 $('backup-local-btn').onclick = async () => {
   const btn = $('backup-local-btn');
-  const paquete = { licencias: getDB(), apps: JSON.parse(localStorage.getItem(APPS_STORAGE) || '[]'), fecha: new Date().toISOString() };
+  const paquete = { licencias: getDB(), apps: JSON.parse(localStorage.getItem(APPS_STORAGE) || '[]'), firma: JSON.parse(localStorage.getItem(JKS_STORAGE) || '{}'), fecha: new Date().toISOString() };
   const nombreArchivo = `backup_capsula_${new Date().toISOString().slice(0,10)}.json`;
   const contenido = JSON.stringify(paquete, null, 2);
 
@@ -208,14 +262,15 @@ $('backup-to-network-btn').onclick = async () => {
   const btn = $('backup-to-network-btn');
   if (!ip) return alert("Configura la IP primero.");
 
-  const paquete = { licencias: getDB(), apps: JSON.parse(localStorage.getItem(APPS_STORAGE) || '[]'), fecha: new Date().toISOString() };
+  const paquete = { licencias: getDB(), apps: JSON.parse(localStorage.getItem(APPS_STORAGE) || '[]'), firma: JSON.parse(localStorage.getItem(JKS_STORAGE) || '{}'), fecha: new Date().toISOString() };
   const nombreArchivo = `backup_capsula_${new Date().toISOString().slice(0,10)}.json`;
   const contenido = JSON.stringify(paquete, null, 2);
 
   btn.textContent = "⏳ Enviando..."; btn.disabled = true;
   try {
     let msg = "";
-    if (tipo === 'webdav') msg = await subirWebDAV(ip, user, pass, nombreArchivo, contenido);
+    if (tipo === 'ftp') msg = await subirFTP(ip, user, pass, nombreArchivo, contenido);
+    else if (tipo === 'webdav') msg = await subirWebDAV(ip, user, pass, nombreArchivo, contenido);
     else if (tipo === 'http') msg = await subirHTTP(ip, user, pass, nombreArchivo, contenido);
     alert(`✅ ${msg}\nArchivo: ${nombreArchivo}`);
   } catch (e) { alert(`❌ Error al enviar: ${e.message}`); } 
@@ -223,7 +278,7 @@ $('backup-to-network-btn').onclick = async () => {
 };
 
 $('export-btn').onclick = () => {
-  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({licencias: getDB(), apps: JSON.parse(localStorage.getItem(APPS_STORAGE) || '[]')}));
+  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({licencias: getDB(), apps: JSON.parse(localStorage.getItem(APPS_STORAGE) || '[]'), firma: JSON.parse(localStorage.getItem(JKS_STORAGE) || '{}')}));
   const a = document.createElement('a'); a.href = dataStr; a.download = `keygen_backup_local_${new Date().toISOString().slice(0,10)}.json`; a.click();
 };
 
@@ -235,8 +290,10 @@ $('import-input').onchange = (e) => {
       const imported = JSON.parse(event.target.result);
       if (imported.licencias && Array.isArray(imported.licencias)) {
         if (confirm(`Se importarán ${imported.licencias.length} licencias. ¿Sobrescribir?`)) {
-          saveDB(imported.licencias); if(imported.apps) localStorage.setItem(APPS_STORAGE, JSON.stringify(imported.apps));
-          renderDB(); renderAppsList(); alert('✅ Importado');
+          saveDB(imported.licencias); 
+          if(imported.apps) localStorage.setItem(APPS_STORAGE, JSON.stringify(imported.apps));
+          if(imported.firma) localStorage.setItem(JKS_STORAGE, JSON.stringify(imported.firma));
+          renderDB(); renderAppsList(); loadJKSConfig(); alert('✅ Importado');
         }
       } else { alert('Formato inválido'); }
     } catch { alert('Error al leer JSON'); }
