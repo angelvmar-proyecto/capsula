@@ -96,6 +96,12 @@
     <main id="tab-apps" class="tab-content">
       <section class="card">
         <h2>📱 Mis Aplicaciones</h2>
+        <p class="hint">Lista de aplicaciones registradas. Usa el botón para escanear una carpeta con múltiples APKs.</p>
+        
+        <button type="button" id="scan-folder-btn" class="primary" style="margin-bottom: 10px;">📁 Escanear Carpeta de APKs</button>
+        <input type="file" id="folder-input" webkitdirectory directory multiple style="display:none;">
+        
+        <div id="scan-status" class="hint" style="margin-bottom: 10px;"></div>
         <div id="apps-list-container"></div>
       </section>
     </main>

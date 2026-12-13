@@ -7,11 +7,11 @@ const DB_STORAGE = 'keygen_licenses_db';
 const APPS_STORAGE = 'keygen_apps_db';
 const PIN_STORAGE = 'keygen_pin';
 const NET_STORAGE = 'keygen_network_config';
-const JKS_STORAGE = 'keygen_jks_credentials'; // Nuevo para firma
+const JKS_STORAGE = 'keygen_jks_credentials';
 const ISSUER = 'angelvmar-license-issuer';
 
 let privateKey = null;
-let jksBase64 = null; // Para guardar el archivo .jks
+let jksBase64 = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -59,7 +59,7 @@ $('unlock-btn').onclick = () => {
   } else { alert('PIN incorrecto'); }
 };
 
-// --- LECTOR DE APK ---
+// --- LECTOR DE APK INDIVIDUAL (LICENCIAS) ---
 $('pick-apk-btn').onclick = () => { $('apk-file').click(); };
 $('apk-file').onchange = async (e) => {
   const file = e.target.files[0]; if (!file) return;
@@ -78,6 +78,61 @@ $('apk-file').onchange = async (e) => {
     } else { alert('❌ No se encontró el paquete.'); }
   } catch (error) { alert('❌ Error al leer APK:\n' + error.message); } 
   finally { btn.textContent = '📱'; btn.disabled = false; $('apk-file').value = ''; }
+};
+
+// --- ESCÁNER DE CARPETA DE APKS ---
+$('scan-folder-btn').onclick = () => { $('folder-input').click(); };
+
+$('folder-input').onchange = async (e) => {
+  const files = Array.from(e.target.files).filter(f => f.name.toLowerCase().endsWith('.apk'));
+  if (files.length === 0) {
+    return alert("No se encontraron archivos .apk en la carpeta seleccionada.");
+  }
+
+  const btn = $('scan-folder-btn');
+  const status = $('scan-status');
+  btn.disabled = true;
+  
+  let apps = JSON.parse(localStorage.getItem(APPS_STORAGE) || '[]');
+  let actualizadas = 0;
+  let nuevas = 0;
+  let errores = 0;
+
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    status.textContent = `⏳ Procesando ${i + 1} de ${files.length}: ${file.name}`;
+    
+    try {
+      const parser = new window.AppInfoParser(file);
+      const info = await parser.parse();
+      
+      if (info && info.package) {
+        const existing = apps.find(a => a.package === info.package);
+        if (existing) {
+          existing.version = info.versionName;
+          existing.date = new Date().toISOString();
+          actualizadas++;
+        } else {
+          apps.push({ package: info.package, version: info.versionName, date: new Date().toISOString() });
+          nuevas++;
+        }
+      } else {
+        errores++;
+      }
+    } catch (err) {
+      console.error("Error con " + file.name, err);
+      errores++;
+    }
+  }
+
+  localStorage.setItem(APPS_STORAGE, JSON.stringify(apps));
+  renderAppsList();
+  
+  status.textContent = `✅ Listo: ${actualizadas} actualizadas, ${nuevas} nuevas, ${errores} errores.`;
+  btn.disabled = false;
+  $('folder-input').value = ''; // Limpiar el input
+
+  alert(`✅ Escaneo completado.\n\nActualizadas: ${actualizadas}\nNuevas: ${nuevas}\nErrores: ${errores}`);
 };
 
 // --- BASE DE DATOS ---
@@ -122,7 +177,14 @@ function renderAppsList() {
   const apps = JSON.parse(localStorage.getItem(APPS_STORAGE) || '[]');
   const container = $('apps-list-container');
   if (apps.length === 0) { container.innerHTML = '<p class="hint" style="text-align:center;">Aún no hay apps registradas.</p>'; return; }
-  container.innerHTML = apps.map(app => `<div class="license-card active" style="margin-bottom: 10px;"><div class="lc-header"><strong>${app.package}</strong></div><div class="lc-body"><p>Versión: ${app.version}</p></div></div>`).join('');
+  container.innerHTML = apps.map(app => `
+    <div class="license-card active" style="margin-bottom: 10px;">
+      <div class="lc-header"><strong>${app.package}</strong></div>
+      <div class="lc-body">
+        <p>Versión: ${app.version}</p>
+        <p style="font-size:0.8rem; color:#64748b;">Actualizado: ${new Date(app.date).toLocaleDateString()}</p>
+      </div>
+    </div>`).join('');
 }
 
 // --- ACCIONES ---
@@ -163,7 +225,6 @@ $('license-form').onsubmit = async (e) => {
   const expiresAt = (now + days * 86400) * 1000;
 
   try {
-    // INCLUIMOS clientCode DENTRO DEL JWT
     const jwt = await new SignJWT({ app, features, clientCode }).setProtectedHeader({ alg: 'RS256', typ: 'JWT' })
       .setSubject(user).setIssuer(ISSUER).setIssuedAt(now).setExpirationTime(now + days * 86400).sign(privateKey);
     
@@ -191,7 +252,7 @@ $('jks-file').onchange = (e) => {
   const file = e.target.files[0]; if (!file) return;
   const reader = new FileReader();
   reader.onload = (event) => {
-    jksBase64 = event.target.result.split(',')[1]; // Extraer solo el base64
+    jksBase64 = event.target.result.split(',')[1];
     $('jks-status').textContent = "📄 Archivo .jks cargado. Presiona Guardar.";
   };
   reader.readAsDataURL(file);
