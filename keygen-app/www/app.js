@@ -369,3 +369,28 @@ async function initKey() {
 }
 
 checkPin();
+
+// --- ESCÁNER DE QR (Para el Código del Cliente) ---
+$('scan-qr-btn').onclick = async () => {
+  try {
+    const { BarcodeScanner } = window.Capacitor.Plugins;
+    
+    // Verificar permisos de cámara
+    const status = await BarcodeScanner.checkPermissions();
+    if (status.camera !== 'granted') {
+      await BarcodeScanner.requestPermissions();
+    }
+
+    // Iniciar escaneo
+    const result = await BarcodeScanner.scan();
+    
+    if (result && result.barcodes && result.barcodes.length > 0) {
+      const code = result.barcodes[0].rawValue;
+      $('client-code').value = code;
+      alert('✅ QR escaneado:\n' + code);
+    }
+  } catch (error) {
+    console.error("Error al escanear:", error);
+    alert("❌ No se pudo escanear el QR. Asegúrate de dar permisos de cámara.\n" + error.message);
+  }
+};
