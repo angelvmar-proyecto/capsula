@@ -3,7 +3,6 @@ import { jwtVerify, importSPKI } from './vendor/jose.js';
 const ISSUER = 'angelvmar-license-issuer';
 let publicKey = null;
 
-// Cargar la clave pública desde el archivo
 async function loadPublicKey() {
   if (publicKey) return publicKey;
   try {
@@ -17,37 +16,30 @@ async function loadPublicKey() {
   }
 }
 
-/**
- * Valida una licencia JWT.
- * @param {string} jwt - El token de licencia.
- * @param {string} expectedApp - El nombre de la app (ej. 'TransportLog').
- * @returns {object} - Resultado de la validación.
- */
-export async function validateLicense(jwt, expectedApp) {
+export async function validateLicense(jwt, expectedApp, expectedDeviceId = null) {
   try {
     const key = await loadPublicKey();
     if (!key) throw new Error('No se pudo cargar la clave pública.');
 
-    // Verificar firma y expiración
     const { payload } = await jwtVerify(jwt, key, {
       issuer: ISSUER,
       algorithms: ['RS256']
     });
 
-    // Verificar que la licencia sea para esta app
     if (payload.app !== expectedApp) {
       return { valid: false, reason: 'Esta licencia es para otra aplicación.' };
     }
 
-    // Opcional: Verificar si el ID del usuario coincide con el del dispositivo
-    // if (payload.sub !== localStorage.getItem('device_id')) {
-    //   return { valid: false, reason: 'Licencia no válida para este dispositivo.' };
-    // }
+    // VERIFICACIÓN DE VINCULACIÓN AL DISPOSITIVO
+    if (expectedDeviceId && payload.clientCode && payload.clientCode !== expectedDeviceId) {
+      return { valid: false, reason: 'Esta licencia está vinculada a otro dispositivo.' };
+    }
 
-    return { 
-      valid: true, 
-      user: payload.sub, 
+    return {
+      valid: true,
+      user: payload.sub,
       features: payload.features,
+      clientCode: payload.clientCode,
       expires: new Date(payload.exp * 1000).toLocaleDateString()
     };
 
